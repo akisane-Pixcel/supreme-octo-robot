@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vibe Kakeibo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 pb-24">
+    <div id="app" class="max-w-md mx-auto px-4 py-8">
+        <header class="mb-8">
+            <h1 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Total Spending (This Month)</h1>
+            <div class="text-4xl font-black text-slate-900" id="total-amount">¥0</div>
+        </header>
+
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 mb-8">
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-2">AMOUNT</label>
+                    <input type="number" id="input-amount" placeholder="0" 
+                        class="w-full text-4xl font-bold border-none focus:ring-0 p-0 placeholder:text-slate-200 outline-none" inputmode="numeric">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-2">CATEGORY</label>
+                    <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide" id="category-list">
+                        </div>
+                </div>
+
+                <button onclick="addTransaction()" class="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl active:scale-[0.97] transition-all shadow-lg shadow-slate-200">
+                    支出を記録
+                </button>
+            </div>
+        </section>
+
+        <section>
+            <div class="flex justify-between items-center mb-4 px-1">
+                <h2 class="text-sm font-bold text-slate-900">Recent History</h2>
+                <button onclick="clearHistory()" class="text-xs text-slate-400">Clear All</button>
+            </div>
+            <div id="history-list" class="space-y-3">
+                </div>
+        </section>
+    </div>
+
+    <nav class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-md bg-white/80 backdrop-blur-md border border-white shadow-2xl rounded-3xl px-8 py-4 flex justify-around items-center">
+        <button class="text-slate-900"><i data-lucide="plus-circle" class="w-6 h-6"></i></button>
+        <button class="text-slate-300"><i data-lucide="bar-chart-3" class="w-6 h-6"></i></button>
+        <button class="text-slate-300"><i data-lucide="settings" class="w-6 h-6"></i></button>
+    </nav>
+
+    <script>
+        const categories = [
+            { id: 'food', label: '食費', icon: 'utensils' },
+            { id: 'daily', label: '日用品', icon: 'shopping-bag' },
+            { id: 'ent', label: '交際費', icon: 'heart' },
+            { id: 'trans', label: '交通費', icon: 'train' },
+            { id: 'other', label: 'その他', icon: 'more-horizontal' }
+        ];
+
+        let selectedCategory = 'food';
+        let transactions = JSON.parse(localStorage.getItem('vibe_kakeibo_data')) || [];
+
+        function init() {
+            renderCategories();
+            updateUI();
+            lucide.createIcons();
+        }
+
+        function renderCategories() {
+            const container = document.getElementById('category-list');
+            container.innerHTML = categories.map(cat => `
+                <button onclick="selectCategory('${cat.id}')" id="btn-${cat.id}" 
+                    class="flex-shrink-0 px-5 py-2 rounded-full border-2 transition-all text-sm font-semibold
+                    ${selectedCategory === cat.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-100 hover:border-slate-300'}">
+                    ${cat.label}
+                </button>
+            `).join('');
+        }
+
+        function selectCategory(id) {
+            selectedCategory = id;
+            renderCategories();
+        }
+
+        function addTransaction() {
+            const amountInput = document.getElementById('input-amount');
+            const amount = parseInt(amountInput.value);
+            
+            if (!amount) return;
+
+            const newTransaction = {
+                id: Date.now(),
+                amount,
+                category: categories.find(c => c.id === selectedCategory).label,
+                date: new Date().toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' })
+            };
+
+            transactions.unshift(newTransaction);
+            localStorage.setItem('vibe_kakeibo_data', JSON.stringify(transactions));
+            
+            amountInput.value = '';
+            updateUI();
+        }
+
+        function updateUI() {
+            const list = document.getElementById('history-list');
+            const totalDisplay = document.getElementById('total-amount');
+            
+            let total = 0;
+            list.innerHTML = transactions.map(t => {
+                total += t.amount;
+                return `
+                    <div class="bg-white p-4 rounded-2xl flex justify-between items-center shadow-sm border border-slate-50 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 text-xs font-bold">
+                                ${t.category[0]}
+                            </div>
+                            <div>
+                                <div class="font-bold text-slate-900">${t.category}</div>
+                                <div class="text-[10px] text-slate-400">${t.date}</div>
+                            </div>
+                        </div>
+                        <div class="font-bold text-slate-900">¥${t.amount.toLocaleString()}</div>
+                    </div>
+                `;
+            }).join('');
+
+            totalDisplay.innerText = `¥${total.toLocaleString()}`;
+            lucide.createIcons();
+        }
+
+        function clearHistory() {
+            if (confirm('全ての履歴を削除しますか？')) {
+                transactions = [];
+                localStorage.removeItem('vibe_kakeibo_data');
+                updateUI();
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
